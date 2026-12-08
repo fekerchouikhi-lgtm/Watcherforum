@@ -16,6 +16,7 @@
 | `RESEND_API_KEY` | recommended | Transactional email for verification links |
 | `EMAIL_FROM` | recommended | Verified sender, e.g. `Watcher Forum <no-reply@…>` |
 | `APP_URL` | yes | Public origin used in email links |
+| `NEXT_PUBLIC_SITE_URL` | recommended | Canonical public origin for `robots.txt`, `sitemap.xml`, canonical links, hreflang and Open Graph URLs. Falls back to `APP_URL`, then `https://watcherforum.com`. |
 | `PGLITE_DIR` | no | Development-only embedded database directory |
 
 Without `DATABASE_URL` the app falls back to the embedded database, which must not be

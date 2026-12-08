@@ -128,7 +128,7 @@ export async function SiteHeader({ locale }: { locale: Locale }) {
                 {dict.nav.login}
               </Link>
               <ButtonLink
-                href={`/${locale}/register`}
+                href={`/${locale}/signup`}
                 className="hidden px-3.5 py-1.5 text-xs sm:inline-flex"
               >
                 {dict.nav.register}

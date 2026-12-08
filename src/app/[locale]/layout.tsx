@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getDictionary } from "@/i18n";
 import { dir, isLocale } from "@/i18n/config";
+import { siteUrl } from "@/lib/site";
 import "../globals.css";
 
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('wf_theme');var dark=t?t==='dark':true;document.documentElement.classList.toggle('dark',dark);}catch(e){}})();`;
@@ -17,11 +18,27 @@ export async function generateMetadata({
   const locale = isLocale(raw) ? raw : "en";
   const dict = getDictionary(locale);
   return {
+    metadataBase: new URL(siteUrl()),
     title: {
       default: `${dict.common.brand} — ${dict.common.tagline}`,
       template: `%s · ${dict.common.brand}`,
     },
     description: dict.landing.subtitle,
+    applicationName: dict.common.brand,
+    openGraph: {
+      type: "website",
+      siteName: dict.common.brand,
+      locale,
+      images: [
+        {
+          url: "/brand/watcher-logo.webp",
+          width: 1600,
+          height: 900,
+          alt: dict.common.brand,
+        },
+      ],
+    },
+    twitter: { card: "summary_large_image" },
   };
 }
 

@@ -190,6 +190,17 @@ export const adminReportDecisionSchema = z.object({
   note: optionalText(300),
 });
 
+export const waitlistTypeSchema = z.enum(["company", "agent", "developer"]);
+
+export const waitlistJoinSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  type: waitlistTypeSchema,
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(2000).default(""),
+  websiteUrl: optionalHttpsUrl,
+  locale: localeSchema.default("en"),
+});
+
 export const createCompanyPostSchema = createPostSchema.extend({
   isAnnouncement: z.boolean().default(false),
 });

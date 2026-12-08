@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LoginForm } from "@/components/forms/login-form";
 import { getDictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,14 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale: raw } = await params;
-  return { title: getDictionary(isLocale(raw) ? raw : "en").auth.loginTitle };
+  const locale = isLocale(raw) ? raw : "en";
+  const dict = getDictionary(locale);
+  return pageMetadata({
+    locale,
+    path: "/login",
+    title: dict.auth.loginTitle,
+    description: dict.auth.loginSubtitle,
+  });
 }
 
 function safeNext(value: string | undefined, locale: Locale): string {

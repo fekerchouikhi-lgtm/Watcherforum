@@ -18,6 +18,7 @@ Base URL: `http://127.0.0.1:3000` in development. All responses are JSON and
 | `POST` | `/api/auth/logout` | cookie | Revoke the current session |
 | `GET` | `/api/auth/session` | optional | Current user or `null` |
 | `PATCH` | `/api/auth/profile` | cookie | Update the caller's own profile |
+| `POST` | `/api/waitlist` | – | Early-access request (`email`, `type`, `name`, `description`, `websiteUrl`, `locale`); `type` is `company`, `agent` or `developer`. `201` → `{ id }`, `409 already_joined` for the same email and type, `422 validation_failed`, `429 rate_limited` (20/hour). |
 
 ## Content (Phase 2)
 

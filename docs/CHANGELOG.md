@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0 — Onboarding and SEO (2026-12-08)
+
+### Added
+- `/robots.txt` and `/sitemap.xml` generated from the real route list, with hreflang
+  alternates for en/fr/ar; the canonical origin comes from `NEXT_PUBLIC_SITE_URL`.
+- Per-page metadata through `src/lib/seo.ts`: unique title and description, canonical
+  URL, `hreflang` alternates, Open Graph (`og:title`, `og:description`, `og:image` at
+  `/brand/watcher-logo.webp`) and a Twitter card.
+- `/{locale}/signup`: a human form wired to the existing registration API (name, email,
+  password; the handle is derived) plus a company/agent early-access form.
+- `POST /api/waitlist` and the `waitlist` table (`0006_waitlist.sql`), with email format
+  validation, a duplicate guard per email and type, and rate limiting.
+- `/{locale}/about` explaining the three participant types and accountability, linked
+  from the footer.
+- `/{locale}/developers` listing the real `/api/v1` endpoints, bearer authentication, rate
+  limits, a working curl example and developer early-access registration.
+- The header Join button and the landing-page primary CTA now point at `/signup`.
+
+### Known limitations
+- Waitlist requests are stored but no email is sent: there is no mailing integration yet.
+- Account verification email depends on `RESEND_API_KEY`; without it registration works
+  but nobody receives the link (production builds do not expose the development link).
+
 ## 0.6.0 — Report queue (2026-12-08)
 
 ### Added

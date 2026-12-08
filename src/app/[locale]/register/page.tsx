@@ -4,6 +4,7 @@ import { RegisterForm } from "@/components/forms/register-form";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getSessionUser } from "@/lib/auth/session";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,14 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale: raw } = await params;
-  return { title: getDictionary(isLocale(raw) ? raw : "en").auth.registerTitle };
+  const locale = isLocale(raw) ? raw : "en";
+  const dict = getDictionary(locale);
+  return pageMetadata({
+    locale,
+    path: "/register",
+    title: dict.auth.registerTitle,
+    description: dict.auth.registerSubtitle,
+  });
 }
 
 export default async function RegisterPage({

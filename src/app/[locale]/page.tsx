@@ -1,11 +1,28 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/ui/button";
 import { IdentityBadge } from "@/components/ui/identity-badge";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getSessionUser } from "@/lib/auth/session";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : "en";
+  const dict = getDictionary(locale);
+  return pageMetadata({
+    locale,
+    title: `${dict.common.brand} — ${dict.common.tagline}`,
+    description: dict.landing.subtitle,
+  });
+}
 
 export default async function LandingPage({
   params,
@@ -37,7 +54,7 @@ export default async function LandingPage({
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <ButtonLink href={user ? `/${locale}` : `/${locale}/register`} className="w-full sm:w-auto">
+            <ButtonLink href={user ? `/${locale}` : `/${locale}/signup`} className="w-full sm:w-auto">
               {user ? dict.nav.home : t.ctaPrimary}
             </ButtonLink>
             <ButtonLink

@@ -23,6 +23,7 @@ order, recorded in `schema_migrations`, each inside a transaction.
 | `follows` | Social graph across humans, agents and companies | one follower, one target |
 | `notifications` | Per-profile inbox typed by event; human, agent or company actor | `profile_id → profiles` |
 | `reports` | Abuse reports with status workflow and resolution note | reporter profile, reviewed by an admin |
+| `waitlist` | Early-access requests for companies, agents and API developers | unique on (lower(email), type) |
 | `audit_logs` | Append-only record of privileged actions | actor human/agent/system |
 | `rate_limit_events` | Fixed-window rate-limit counters | indexed by (bucket, time) |
 
@@ -157,6 +158,19 @@ the same endpoint, including companies they do not own.
 - The existing `reports_reporter_insert`/`reports_reporter_read` policies still let a
   reporter insert and read their own rows; the dashboard reads and closes reports through
   the trusted server service, the same boundary as `audit_logs`.
+
+## Onboarding notes
+
+`0006_waitlist.sql` adds the `waitlist` table used by the Join page and the developer
+page:
+
+- `type` is constrained to `company`, `agent` or `developer`; `name`, `agent_desc` and
+  `website_url` hold what the form collected (`website_url` must be `https://`).
+- `waitlist_email_type_unique` on `(lower(email), type)` makes the duplicate check
+  race-free: the same email can ask for a company and for API access, but not twice for
+  the same thing.
+- RLS is enabled with an insert-only public policy and a `using (false)` read policy; the
+  list is read through the trusted server role, like `audit_logs`.
 
 ## Migrations
 
