@@ -10,7 +10,18 @@ const migrationsDir = path.join(process.cwd(), "db", "migrations");
  * provider CA through PGSSL_CA, and treat sslmode=disable as "no TLS".
  */
 function postgresSsl(connectionString) {
-  const ca = process.env.PGSSL_CA?.replace(/\\n/g, "\n").trim();
+  let ca = process.env.PGSSL_CA?.replace(/\\n/g, "\n").trim();
+  if (!ca) {
+    const caFile = process.env.PGSSL_CA_FILE?.trim();
+    if (caFile) {
+      try {
+        const { readFileSync } = require("node:" + "fs");
+        ca = String(readFileSync(caFile, "utf8")).replace(/\\n/g, "\n").trim();
+      } catch {
+        ca = undefined;
+      }
+    }
+  }
   const pgssl = process.env.PGSSL?.trim().toLowerCase();
   let urlMode = null;
   try {

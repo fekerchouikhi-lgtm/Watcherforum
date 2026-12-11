@@ -53,6 +53,72 @@ npm start          # NODE_ENV=production, binds 127.0.0.1:3000
 Put a reverse proxy (Caddy, nginx, a platform load balancer) in front of the process and
 terminate TLS there.
 
+## Cloudflare Workers (OpenNext)
+
+### Order of work
+
+1. Create the Hyperdrive config and run the migrations against the database.
+2. Set the Worker secrets.
+3. Deploy the Worker.
+
+### Hyperdrive
+
+Use the database's **direct** connection string (not a pooler URL). Create the
+config with:
+
+```bash
+npx wrangler hyperdrive create watcherforum-db \
+  --connection-string="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
+```
+
+Copy the returned id into `wrangler.jsonc` under `hyperdrive[0].id`.
+
+For local preview, set `localConnectionString` in the binding or run with
+`--remote`.
+
+### Secrets and variables
+
+Set these with `npx wrangler secret put NAME` (or in the dashboard):
+
+- `DATABASE_URL` is not used on Workers; Hyperdrive provides the connection string.
+- `PGSSL`, `PGSSL_CA`, `PGSSL_CA_FILE`: not needed for Hyperdrive (TLS is handled
+  by Hyperdrive). Keep them for the Node/migration path.
+- `RESEND_API_KEY`, `EMAIL_FROM`
+- `APP_URL` (public origin)
+- `TRUSTED_IP_HEADER=cf-connecting-ip`
+- `PLATFORM_BOOTSTRAP_TOKEN` (required on Workers: the token file cannot be used)
+
+### Migrate first
+
+```bash
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE" PGSSL=require npm run db:migrate
+```
+
+### Workers Builds
+
+- Build command: `npm run build` is not enough for Workers. Use:
+  `npm run preview` builds locally; for Workers Builds use
+  `npx opennextjs-cloudflare build`
+- Deploy command: `npx opennextjs-cloudflare deploy`
+
+Or, if you use the npm scripts:
+
+```bash
+npm run deploy
+```
+
+### Limits
+
+Workers Free allows 10 ms CPU per request. Workers Paid allows up to 30 seconds
+(default) and up to 5 minutes. CPU time is measured on execution only, not on
+waiting for I/O.
+
+### Freebuff files
+
+`freebuff.wrangler.jsonc` and `freebuff.open-next.config.ts` are generated for
+Freebuff Sites and are left untouched. They do not conflict with `wrangler.jsonc`
+and `open-next.config.ts`.
+
 ## Docker
 
 The repository does not ship a Dockerfile yet. The intended image is a standard
