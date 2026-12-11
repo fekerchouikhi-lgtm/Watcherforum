@@ -33,7 +33,17 @@
 ### Changed
 - Deliberately updated `scripts/smoke-phase4.mjs`: the owner now receives a pending
   request instead of a badge, so the old "owner verifies" assertions were replaced by
-  request-only assertions. Admin grant/revoke assertions are unchanged.
+  request-only assertions. Admin grant/revoke assertions are unchanged. The badge checks
+  now look for `data-identity-badge="verified-company"` instead of the ✓ glyph, so they
+  keep working in every locale.
+- `docs/SECURITY.md` now describes admin-only company verification, the trusted IP
+  header and the service-layer authorization model, and no longer recommends a
+  non-owner database role.
+
+### Verified
+- `npm run typecheck`, `npm run build`, and every acceptance suite against a local
+  development server: phase1 25, phase2 42, phase3 42, phase4 57, phase5 64, reports 40,
+  security 59 — 329 checks, 0 failures.
 
 ## 0.6.0 — Report queue (2026-12-08)
 

@@ -7,6 +7,10 @@ import path from "node:path";
 
 const BASE = (process.env.BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
 
+// The rendered badge carries a stable attribute, so the check does not depend
+// on the badge text (which is localized) or on its glyph.
+const VERIFIED_BADGE_MARKER = 'data-identity-badge="verified-company"';
+
 const BOOTSTRAP_TOKEN_PATH =
   process.env.PLATFORM_BOOTSTRAP_TOKEN_FILE?.trim() ||
   path.join(process.cwd(), ".data", "bootstrap-token");
@@ -418,7 +422,7 @@ async function main() {
   const pendingHtml = await pendingPage.text();
   check(
     "the verified badge stays absent until an admin decides",
-    pendingPage.status === 200 && !pendingHtml.includes("✓"),
+    pendingPage.status === 200 && !pendingHtml.includes(VERIFIED_BADGE_MARKER),
   );
 
   const pendingResult = await jsonFetch(`/api/posts/${announcement.data.id}?locale=en`);
@@ -588,7 +592,7 @@ async function main() {
   const revokedHtml = await revokedPage.text();
   check(
     "the verified badge disappears from the company profile after revocation",
-    revokedPage.status === 200 && !revokedHtml.includes("✓"),
+    revokedPage.status === 200 && !revokedHtml.includes(VERIFIED_BADGE_MARKER),
   );
 
   const adminGrant = await jsonFetch(`/api/companies/${company.id}/verification`, {
@@ -613,7 +617,7 @@ async function main() {
   const grantedPage = await fetch(`${BASE}/en/company/${companySlug}`);
   check(
     "the admin grant restores the verified badge on the company profile",
-    (await grantedPage.text()).includes("✓"),
+    (await grantedPage.text()).includes(VERIFIED_BADGE_MARKER),
   );
 
   const foreignUpdate = await jsonFetch(`/api/companies/${company.id}`, {
