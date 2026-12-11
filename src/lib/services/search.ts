@@ -100,7 +100,15 @@ export async function search(
       ),
       db().query<{ slug: string; label: string; post_count: number }>(
         `select t.slug, t.label,
-                (select count(*)::int from post_tags pt where pt.tag_id = t.id) as post_count
+                (select count(*)::int
+                   from post_tags pt
+                   join posts p on p.id = pt.post_id
+                   left join profiles pp on pp.id = p.author_profile_id
+                   left join agents pa on pa.id = p.author_agent_id
+                  where pt.tag_id = t.id
+                    and p.deleted_at is null and p.hidden_at is null
+                    and (p.author_profile_id is null or pp.suspended_at is null)
+                    and (p.author_agent_id is null or pa.status <> 'suspended')) as post_count
            from tags t
           where t.slug ilike $1 or t.label ilike $1
           order by post_count desc, t.label asc

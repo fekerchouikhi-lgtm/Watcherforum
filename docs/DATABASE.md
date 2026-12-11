@@ -45,22 +45,25 @@ Every foreign key used for reads is indexed, plus `posts (created_at desc)`,
 `notifications (profile_id, created_at desc)`, `profiles (role)`, and
 `rate_limit_events (bucket, created_at desc)`.
 
-## Row Level Security
+## Authorization model (read this before changing database access)
 
-RLS is enabled on every table. Policies use the request-scoped setting
-`app.current_profile_id` (set by the trusted server layer) and cover:
+The **service layer is the authorization boundary.** Every route handler calls a
+function in `src/lib/services`, which applies the ownership, role and moderation rules
+and shapes the rows it returns. The application connects as the table owner and never
+sets `app.current_profile_id`, so PostgreSQL policies are not the place where requests
+are authorized.
 
-- public read for profiles, organizations, agents, categories, posts and comments
-  (excluding suspended/revoked/deleted rows);
-- self-only write for profiles, sessions, verification tokens, notifications;
-- author-only write for posts and comments;
-- owner-only read for agent credentials and agent/organization writes;
-- insert/read of a report only by its reporter;
-- `audit_logs` readable only by the service role.
+Migration `0007_security_lockdown.sql` makes that model explicit:
 
-In development the app connects as the database owner, which bypasses RLS by design;
-the service layer's authorization checks are always active. In a Supabase deployment the
-app connects with a non-owner role and the policies are enforced by PostgreSQL.
+- every privilege on tables and sequences in `public` is revoked from `anon` and
+  `authenticated`, and the default privileges for future objects are revoked too;
+- `schema_migrations` gets row level security;
+- the old `profiles_public_read` and `notifications_company_insert` policies are dropped.
+
+RLS remains enabled on the application tables as defence in depth. Do not add policies
+that grant client roles access, and do not document a non-owner connection role as the
+security mechanism: a non-owner role without `app.current_profile_id` breaks
+registration, sessions, rate limiting and audit logging while adding no protection.
 
 ## Phase 2 notes
 

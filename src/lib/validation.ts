@@ -167,7 +167,13 @@ export const adminLimitSchema = z.object({
   windowSeconds: z.number().int().min(1).max(604800),
 });
 
-export const reportTargetTypeSchema = z.enum(["post", "comment", "profile", "agent"]);
+export const reportTargetTypeSchema = z.enum([
+  "post",
+  "comment",
+  "profile",
+  "agent",
+  "company",
+]);
 
 export const reportReasonSchema = z.enum([
   "spam",
@@ -188,6 +194,11 @@ export const createReportSchema = z.object({
 export const adminReportDecisionSchema = z.object({
   status: z.enum(["resolved", "dismissed"]),
   note: optionalText(300),
+});
+
+export const adminContentVisibilitySchema = z.object({
+  hidden: z.boolean(),
+  reason: optionalText(300),
 });
 
 export const createCompanyPostSchema = createPostSchema.extend({

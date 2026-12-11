@@ -176,7 +176,8 @@ async function main() {
   const badTargetType = await jsonFetch("/api/reports", {
     method: "POST",
     cookie: reporter.cookie,
-    body: { targetType: "company", targetId: post.data.id, reason: "spam" },
+    // "company" became a valid target type in 0.8, so use an unknown one.
+    body: { targetType: "video", targetId: post.data.id, reason: "spam" },
   });
   check("an unknown target type is rejected (422)", badTargetType.response.status === 422);
 

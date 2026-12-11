@@ -3,7 +3,6 @@ import { getSessionUser } from "@/lib/auth/session";
 import {
   apiError,
   apiOk,
-  clientIp,
   fieldErrors,
   guardMutation,
   readJson,
@@ -35,7 +34,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limit = await checkRateLimit(`report:${user.id}:${clientIp(request)}`, 30, 3600);
+  const limit = await checkRateLimit(`report:${user.id}`, 30, 3600);
   if (!limit.allowed) {
     return apiError(429, "rate_limited", "You are reporting too quickly.", {
       retryAfter: limit.retryAfterSeconds,

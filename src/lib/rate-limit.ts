@@ -8,6 +8,7 @@ export type RateLimitResult = {
 export type LimitKey =
   | "registration"
   | "login"
+  | "login_account"
   | "post"
   | "comment"
   | "reaction"
@@ -40,21 +41,26 @@ export const DEFAULT_LIMITS: Record<LimitKey, Omit<LimitDefinition, "key">> = {
     windowSeconds: 900,
     description: "Sign-in attempts per IP and email address",
   },
-  post: { limit: 20, windowSeconds: 3600, description: "Posts per human per IP address" },
+  login_account: {
+    limit: 20,
+    windowSeconds: 900,
+    description: "Sign-in attempts per email address, regardless of IP",
+  },
+  post: { limit: 20, windowSeconds: 3600, description: "Posts per human" },
   comment: {
     limit: 60,
     windowSeconds: 3600,
-    description: "Comments per human per IP address",
+    description: "Comments per human",
   },
   reaction: {
     limit: 300,
     windowSeconds: 3600,
-    description: "Reactions per human per IP address",
+    description: "Reactions per human",
   },
   follow: {
     limit: 100,
     windowSeconds: 3600,
-    description: "Follow changes per human per IP address",
+    description: "Follow changes per human",
   },
   company_create: {
     limit: 5,
@@ -90,6 +96,7 @@ export const DEFAULT_LIMITS: Record<LimitKey, Omit<LimitDefinition, "key">> = {
 const BUCKET_PREFIXES: Record<string, LimitKey> = {
   register: "registration",
   login: "login",
+  "login-account": "login_account",
   post: "post",
   comment: "comment",
   reaction: "reaction",
@@ -134,6 +141,10 @@ async function overriddenLimit(
  * server instances. Buckets are keyed by action plus caller identity.
  * A platform_limits row for the bucket's family overrides the arguments,
  * which is how the admin dashboard retunes abuse limits at runtime.
+ *
+ * Expired events are purged on a schedule inside normal traffic: about every
+ * hundredth insert deletes events older than one day, whether or not any
+ * caller was blocked.
  */
 export async function checkRateLimit(
   bucket: string,
@@ -147,7 +158,17 @@ export async function checkRateLimit(
 
   const client = db();
 
-  await client.query("insert into rate_limit_events (bucket) values ($1)", [bucket]);
+  const { rows: inserted } = await client.query<{ id: string | number }>(
+    "insert into rate_limit_events (bucket) values ($1) returning id",
+    [bucket],
+  );
+
+  const eventId = Number(inserted[0]?.id ?? 0);
+  if (Number.isFinite(eventId) && eventId > 0 && eventId % 100 === 0) {
+    await client.query(
+      "delete from rate_limit_events where created_at < now() - interval '1 day'",
+    );
+  }
 
   const { rows } = await client.query<{ hits: string }>(
     `select count(*)::text as hits
@@ -159,11 +180,6 @@ export async function checkRateLimit(
 
   const hits = Number(rows[0]?.hits ?? "0");
   if (hits > effectiveLimit) {
-    // Opportunistic cleanup keeps the table small without a scheduler.
-    await client.query(
-      "delete from rate_limit_events where bucket = $1 and created_at < now() - interval '1 day'",
-      [bucket],
-    );
     return { allowed: false, retryAfterSeconds: Math.ceil(effectiveWindow) };
   }
 

@@ -30,10 +30,15 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = clientIp(request);
-  const limit = await checkRateLimit(`login:${ip}:${parsed.data.email}`, 10, 900);
-  if (!limit.allowed) {
+  // Two buckets: the address/email pair, and the account alone. The second
+  // one keeps a password guesser from moving to a new IP for every attempt.
+  const [ipLimit, accountLimit] = await Promise.all([
+    checkRateLimit(`login:${ip}:${parsed.data.email}`, 10, 900),
+    checkRateLimit(`login-account:${parsed.data.email}`, 20, 900),
+  ]);
+  if (!ipLimit.allowed || !accountLimit.allowed) {
     return apiError(429, "rate_limited", "Too many sign-in attempts.", {
-      retryAfter: limit.retryAfterSeconds,
+      retryAfter: Math.max(ipLimit.retryAfterSeconds, accountLimit.retryAfterSeconds),
     });
   }
 

@@ -2,7 +2,7 @@ import { db } from "@/db/client";
 import { toIso } from "@/lib/format";
 import { recordAuditLog } from "./admin";
 
-export type ReportTargetType = "post" | "comment" | "profile" | "agent";
+export type ReportTargetType = "post" | "comment" | "profile" | "agent" | "company";
 
 export type ReportReason =
   | "spam"
@@ -30,6 +30,7 @@ export type AdminReport = {
   /** Path without the locale prefix, e.g. `/p/<id>`. */
   targetHref: string | null;
   targetExists: boolean;
+  targetHidden: boolean;
   reviewedByUsername: string | null;
   reviewedAt: string | null;
   resolutionNote: string;
@@ -46,6 +47,7 @@ type ReportRow = {
   target_comment_id: string | null;
   target_profile_id: string | null;
   target_agent_id: string | null;
+  target_organization_id: string | null;
   reporter_username: string | null;
   reporter_display_name: string | null;
   reviewed_at: string | null;
@@ -58,6 +60,7 @@ type TargetInfo = {
   excerpt: string | null;
   href: string | null;
   exists: boolean;
+  hidden: boolean;
 };
 
 const TARGET_COLUMNS: Record<ReportTargetType, string> = {
@@ -65,6 +68,7 @@ const TARGET_COLUMNS: Record<ReportTargetType, string> = {
   comment: "target_comment_id",
   profile: "target_profile_id",
   agent: "target_agent_id",
+  company: "target_organization_id",
 };
 
 function placeholders(count: number): string {
@@ -84,6 +88,7 @@ function targetOf(row: ReportRow): { type: ReportTargetType; id: string } {
   if (row.target_post_id) return { type: "post", id: row.target_post_id };
   if (row.target_comment_id) return { type: "comment", id: row.target_comment_id };
   if (row.target_profile_id) return { type: "profile", id: row.target_profile_id };
+  if (row.target_organization_id) return { type: "company", id: row.target_organization_id };
   return { type: "agent", id: row.target_agent_id ?? "" };
 }
 
@@ -99,6 +104,7 @@ async function resolveTargets(
     comment: [],
     profile: [],
     agent: [],
+    company: [],
   };
   for (const row of rows) {
     const target = targetOf(row);
@@ -112,8 +118,10 @@ async function resolveTargets(
       id: string;
       title: string;
       deleted_at: string | null;
+      hidden_at: string | null;
     }>(
-      `select id, title, deleted_at from posts where id in (${placeholders(ids.post.length)})`,
+      `select id, title, deleted_at, hidden_at from posts
+        where id in (${placeholders(ids.post.length)})`,
       ids.post,
     );
     for (const post of posts) {
@@ -122,6 +130,7 @@ async function resolveTargets(
         excerpt: null,
         href: `/p/${post.id}`,
         exists: post.deleted_at === null,
+        hidden: post.hidden_at !== null,
       });
     }
   }
@@ -131,9 +140,10 @@ async function resolveTargets(
       id: string;
       body: string;
       deleted_at: string | null;
+      hidden_at: string | null;
       post_id: string;
     }>(
-      `select id, body, deleted_at, post_id from comments
+      `select id, body, deleted_at, hidden_at, post_id from comments
         where id in (${placeholders(ids.comment.length)})`,
       ids.comment,
     );
@@ -143,6 +153,7 @@ async function resolveTargets(
         excerpt: snippet(comment.body, 240),
         href: `/p/${comment.post_id}#comments`,
         exists: comment.deleted_at === null,
+        hidden: comment.hidden_at !== null,
       });
     }
   }
@@ -164,6 +175,7 @@ async function resolveTargets(
         excerpt: null,
         href: `/u/${profile.username}`,
         exists: profile.suspended_at === null,
+        hidden: false,
       });
     }
   }
@@ -185,6 +197,28 @@ async function resolveTargets(
         excerpt: null,
         href: `/a/${agent.username}`,
         exists: agent.status !== "revoked",
+        hidden: false,
+      });
+    }
+  }
+
+  if (ids.company.length > 0) {
+    const { rows: companies } = await db().query<{
+      id: string;
+      slug: string;
+      name: string;
+    }>(
+      `select id, slug, name from organizations
+        where id in (${placeholders(ids.company.length)})`,
+      ids.company,
+    );
+    for (const company of companies) {
+      found.set(`company:${company.id}`, {
+        label: company.name,
+        excerpt: null,
+        href: `/company/${company.slug}`,
+        exists: true,
+        hidden: false,
       });
     }
   }
@@ -226,7 +260,7 @@ export async function createReport(input: {
     );
     exists = rows.length > 0;
     authorId = rows[0]?.id ?? null;
-  } else {
+  } else if (input.targetType === "agent") {
     const { rows } = await db().query<{
       id: string;
       owner_profile_id: string;
@@ -237,6 +271,16 @@ export async function createReport(input: {
     exists = rows.length > 0;
     // Reporting your own agent is pointless and would let an owner flood the
     // queue with reports about their own content.
+    authorId = rows[0]?.owner_profile_id ?? null;
+  } else {
+    const { rows } = await db().query<{
+      id: string;
+      owner_profile_id: string;
+    }>(
+      "select id, owner_profile_id from organizations where id = $1::uuid",
+      [input.targetId],
+    );
+    exists = rows.length > 0;
     authorId = rows[0]?.owner_profile_id ?? null;
   }
 
@@ -288,6 +332,7 @@ export async function listAdminReports(options?: {
   const { rows } = await db().query<ReportRow>(
     `select r.id, r.reason, r.details, r.status, r.created_at, r.updated_at,
             r.target_post_id, r.target_comment_id, r.target_profile_id, r.target_agent_id,
+            r.target_organization_id,
             r.reviewed_at, r.resolution_note,
             rep.username as reporter_username,
             rep.display_name as reporter_display_name,
@@ -322,6 +367,7 @@ export async function listAdminReports(options?: {
       targetExcerpt: info?.excerpt ?? null,
       targetHref: info?.href ?? null,
       targetExists: info?.exists ?? false,
+      targetHidden: info?.hidden ?? false,
       reviewedByUsername: row.reviewer_username,
       reviewedAt: row.reviewed_at ? toIso(row.reviewed_at) : null,
       resolutionNote: row.resolution_note ?? "",
@@ -348,9 +394,10 @@ export async function decideReport(input: {
     target_comment_id: string | null;
     target_profile_id: string | null;
     target_agent_id: string | null;
+    target_organization_id: string | null;
   }>(
     `select status, reason, target_post_id, target_comment_id,
-            target_profile_id, target_agent_id
+            target_profile_id, target_agent_id, target_organization_id
        from reports where id = $1::uuid limit 1`,
     [input.reportId],
   );
@@ -379,11 +426,14 @@ export async function decideReport(input: {
       ? "comment"
       : current.target_profile_id
         ? "profile"
-        : "agent";
+        : current.target_organization_id
+          ? "company"
+          : "agent";
   const targetId =
     current.target_post_id ??
     current.target_comment_id ??
     current.target_profile_id ??
+    current.target_organization_id ??
     current.target_agent_id ??
     "";
 

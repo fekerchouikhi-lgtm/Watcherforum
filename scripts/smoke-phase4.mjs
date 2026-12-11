@@ -36,10 +36,15 @@ function check(name, condition, detail = "") {
   }
 }
 
+// The server reads the client IP from TRUSTED_IP_HEADER only. A per-run
+// value keeps registration buckets from piling up between local runs.
+let runIp = "198.51.100.20";
+
 async function jsonFetch(path, { method = "GET", body, cookie, headers = {} } = {}) {
   const response = await fetch(`${BASE}${path}`, {
     method,
     headers: {
+      "x-forwarded-for": runIp,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
       ...(cookie ? { cookie } : {}),
       ...headers,
@@ -105,6 +110,7 @@ async function main() {
   console.log(`Watcher Forum — Phase 4 smoke test against ${BASE}\n`);
 
   const stamp = String(Date.now()).slice(-9);
+  runIp = `198.51.${Number(stamp.slice(-2))}.${Number(stamp.slice(2, 5)) % 250 || 9}`;
   const companyDomain = `p4co${stamp}.test`;
   const owner = await createUser("owner", stamp, companyDomain);
   const rep = await createUser("rep", stamp);
@@ -389,35 +395,43 @@ async function main() {
   );
 
   // --------------------------------------------------------- verification --
-  const verify = await jsonFetch(`/api/companies/${company.id}/verification`, {
-    method: "POST",
-    cookie: owner.cookie,
-    body: { verified: true },
-  });
+  // Behaviour changed deliberately in 0.8: owners request verification and
+  // only a platform admin grants the badge.
+  const requestVerification = await jsonFetch(
+    `/api/companies/${company.id}/verification`,
+    {
+      method: "POST",
+      cookie: owner.cookie,
+      body: { verified: true },
+    },
+  );
   check(
-    "the owner verifies the company through its website domain",
-    verify.response.status === 200 && verify.data.company?.verified === true,
-    `status ${verify.response.status}`,
+    "the owner requests verification but cannot grant the badge",
+    requestVerification.response.status === 200 &&
+      requestVerification.data.requested === true &&
+      requestVerification.data.company?.verified === false &&
+      Boolean(requestVerification.data.company?.verificationRequestedAt),
+    `status ${requestVerification.response.status}`,
   );
 
-  const verifiedPage = await fetch(`${BASE}/en/company/${companySlug}`);
-  const verifiedHtml = await verifiedPage.text();
+  const pendingPage = await fetch(`${BASE}/en/company/${companySlug}`);
+  const pendingHtml = await pendingPage.text();
   check(
-    "the verified badge appears on the company profile",
-    verifiedHtml.includes("Verified company"),
+    "the verified badge stays absent until an admin decides",
+    pendingPage.status === 200 && !pendingHtml.includes("✓"),
   );
 
-  const verifiedResult = await jsonFetch(`/api/posts/${announcement.data.id}?locale=en`);
+  const pendingResult = await jsonFetch(`/api/posts/${announcement.data.id}?locale=en`);
   check(
-    "verified status is projected on company posts",
-    verifiedResult.data.post?.author?.verified === true,
+    "a pending request does not mark company posts as verified",
+    pendingResult.data.post?.author?.verified === false,
   );
 
   const search = await jsonFetch(`/api/search?q=${encodeURIComponent(companyName)}`);
   check(
-    "search returns the company with its verified status",
+    "search keeps the company unverified while the request is pending",
     (search.data.companies ?? []).some(
-      (row) => row.id === company.id && row.verified === true,
+      (row) => row.id === company.id && row.verified === false,
     ),
   );
 
@@ -442,6 +456,10 @@ async function main() {
     updated.data.company?.name === `${companyName} Ltd` &&
       updated.data.company?.location === "Sousse" &&
       updated.data.company?.logoUrl === null,
+  );
+  check(
+    "renaming the company clears the pending verification request",
+    updated.data.company?.verificationRequestedAt === null,
   );
 
   // ------------------------------------------------------- representative roles --
@@ -507,12 +525,12 @@ async function main() {
   });
   check("the owner cannot remove verification without an admin", selfUnverify.response.status === 403);
 
-  const stillVerified = await jsonFetch(`/api/companies/${company.id}`, {
+  const stillUnverified = await jsonFetch(`/api/companies/${company.id}`, {
     cookie: owner.cookie,
   });
   check(
-    "the company remains verified after a refused unverification",
-    stillVerified.data.company?.verified === true,
+    "the company stays unverified after a refused unverification",
+    stillUnverified.data.company?.verified === false,
   );
 
   // ------------------------------------------------- platform admin override --

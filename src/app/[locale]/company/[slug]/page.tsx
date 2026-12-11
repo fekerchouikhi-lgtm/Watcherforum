@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CompanyComposer } from "@/components/companies/company-composer";
+import { CompanyVerification } from "@/components/companies/company-verification";
 import { FollowButton } from "@/components/follow-button";
+import { ReportButton } from "@/components/report-button";
 import { PostCard } from "@/components/post-card";
 import { Avatar } from "@/components/ui/avatar";
 import { IdentityBadge } from "@/components/ui/identity-badge";
@@ -83,6 +85,9 @@ export default async function CompanyPage({
                     : dict.profile.company
                 }
               />
+              {company.verified && company.websiteDomain ? (
+                <span className="text-xs text-muted">{company.websiteDomain}</span>
+              ) : null}
             </div>
             <p className="mt-1 text-sm text-muted">@{company.slug}</p>
 
@@ -141,15 +146,30 @@ export default async function CompanyPage({
                 {dict.companies.edit}
               </Link>
             ) : (
-              <FollowButton
-                targetType="company"
-                targetId={company.id}
-                initialFollowing={following}
-                dict={dict}
-                locale={locale}
-                signedIn={Boolean(viewer)}
-              />
+              <>
+                <FollowButton
+                  targetType="company"
+                  targetId={company.id}
+                  initialFollowing={following}
+                  dict={dict}
+                  locale={locale}
+                  signedIn={Boolean(viewer)}
+                />
+                <ReportButton
+                  targetType="company"
+                  targetId={company.id}
+                  dict={dict}
+                  signedIn={Boolean(viewer)}
+                />
+              </>
             )}
+            {company.viewerRole === "owner" && !company.verified ? (
+              <CompanyVerification
+                companyId={company.id}
+                requested={company.verificationRequestedAt !== null}
+                dict={dict}
+              />
+            ) : null}
           </div>
         </div>
 

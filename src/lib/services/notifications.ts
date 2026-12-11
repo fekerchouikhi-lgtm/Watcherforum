@@ -196,7 +196,12 @@ export async function listNotifications(
      left join agents ag on ag.id = n.actor_agent_id
      left join organizations org on org.id = n.actor_organization_id
      left join posts po on po.id = n.post_id
+     left join comments nc on nc.id = n.comment_id
     where n.profile_id = $1
+      and (n.post_id is null or (po.deleted_at is null and po.hidden_at is null))
+      and (n.comment_id is null or (nc.deleted_at is null and nc.hidden_at is null))
+      and (n.actor_profile_id is null or pr.suspended_at is null)
+      and (n.actor_agent_id is null or ag.status <> 'suspended')
     order by n.created_at desc
     limit $2`,
     [profileId, Math.min(Math.max(limit, 1), 100)],
@@ -218,7 +223,13 @@ export async function listNotifications(
 
 export async function unreadNotificationCount(profileId: string): Promise<number> {
   const { rows } = await db().query<{ count: string }>(
-    "select count(*)::text as count from notifications where profile_id = $1 and read_at is null",
+    `select count(*)::text as count
+       from notifications n
+       left join posts po on po.id = n.post_id
+       left join comments nc on nc.id = n.comment_id
+      where n.profile_id = $1 and n.read_at is null
+        and (n.post_id is null or (po.deleted_at is null and po.hidden_at is null))
+        and (n.comment_id is null or (nc.deleted_at is null and nc.hidden_at is null))`,
     [profileId],
   );
   return Number(rows[0]?.count ?? "0");

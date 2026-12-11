@@ -32,6 +32,7 @@ function reportKindLabel(dict: Dictionary, type: AdminReport["targetType"]): str
   if (type === "post") return dict.admin.reportKindPost;
   if (type === "comment") return dict.admin.reportKindComment;
   if (type === "profile") return dict.admin.reportKindHuman;
+  if (type === "company") return dict.admin.reportKindCompany;
   return dict.admin.reportKindAgent;
 }
 
@@ -236,7 +237,8 @@ export function AdminDashboard({
     const { q, filter } = search[kind];
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
-    if (filter !== "all") params.set(filterParam, filterValue(filter));
+    if (kind === "companies" && filter === "pending") params.set("pending", "true");
+    else if (filter !== "all") params.set(filterParam, filterValue(filter));
     return params.toString();
   }
 
@@ -340,6 +342,38 @@ export function AdminDashboard({
       );
       await refreshReports();
       await refreshCounts();
+    } catch {
+      setError(dict.errors.network);
+    } finally {
+      setReportPending(null);
+    }
+  }
+
+  async function toggleContentVisibility(report: AdminReport) {
+    if (report.targetType !== "post" && report.targetType !== "comment") return;
+    setReportPending(report.id);
+    clear();
+    try {
+      const path =
+        report.targetType === "post"
+          ? `/api/admin/posts/${report.targetId}/visibility`
+          : `/api/admin/comments/${report.targetId}/visibility`;
+      const hidden = !report.targetHidden;
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hidden }),
+      });
+      if (!response.ok) {
+        setError((await failureMessage(response)) || dict.admin.moderationFailed);
+        return;
+      }
+      setReports((current) =>
+        current.map((row) =>
+          row.id === report.id ? { ...row, targetHidden: hidden } : row,
+        ),
+      );
+      setNotice(hidden ? dict.admin.contentHidden : dict.admin.contentRestored);
     } catch {
       setError(dict.errors.network);
     } finally {
@@ -556,6 +590,12 @@ export function AdminDashboard({
                   {report.details || dict.admin.reportNoReason}
                 </p>
 
+                {report.targetHidden ? (
+                  <p className="mt-1 text-xs font-medium text-rose-500">
+                    {dict.admin.hideContent}
+                  </p>
+                ) : null}
+
                 {report.resolutionNote ? (
                   <p className="mt-1 text-xs text-muted">
                     {report.reviewedByUsername ? `@${report.reviewedByUsername}` : "—"}
@@ -566,6 +606,19 @@ export function AdminDashboard({
 
                 {report.status === "open" || report.status === "reviewing" ? (
                   <form className="mt-3 flex flex-wrap items-center gap-2">
+                    {report.targetType === "post" || report.targetType === "comment" ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="px-3 py-1.5 text-xs"
+                        disabled={reportPending === report.id}
+                        onClick={() => toggleContentVisibility(report)}
+                      >
+                        {report.targetHidden
+                          ? dict.admin.restoreContent
+                          : dict.admin.hideContent}
+                      </Button>
+                    ) : null}
                     <input
                       name="note"
                       maxLength={300}
@@ -620,6 +673,7 @@ export function AdminDashboard({
           options={[
             { value: "verified", label: dict.admin.verified },
             { value: "unverified", label: dict.admin.unverified },
+            { value: "pending", label: dict.admin.pendingVerification },
           ]}
           placeholder={dict.admin.searchCompanies}
           busy={listing === "companies"}
@@ -654,6 +708,16 @@ export function AdminDashboard({
                     >
                       {company.verified ? dict.admin.verified : dict.admin.unverified}
                     </span>
+                    {company.verificationRequestedAt ? (
+                      <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                        {dict.admin.pendingVerification}
+                      </span>
+                    ) : null}
+                    {company.websiteDomain ? (
+                      <span className="text-xs font-normal text-muted">
+                        {dict.admin.companyDomain}: {company.websiteDomain}
+                      </span>
+                    ) : null}
                   </p>
                   <p className="mt-1 text-xs text-muted">
                     {dict.admin.owner}: {company.ownerUsername ?? "—"} ·{" "}

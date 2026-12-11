@@ -5,6 +5,37 @@ import path from "node:path";
 
 const migrationsDir = path.join(process.cwd(), "db", "migrations");
 
+/**
+ * Same rules as src/db/client.ts: verify certificates by default, accept a
+ * provider CA through PGSSL_CA, and treat sslmode=disable as "no TLS".
+ */
+function postgresSsl(connectionString) {
+  const ca = process.env.PGSSL_CA?.replace(/\\n/g, "\n").trim();
+  const pgssl = process.env.PGSSL?.trim().toLowerCase();
+  let urlMode = null;
+  try {
+    urlMode = new URL(connectionString).searchParams.get("sslmode")?.toLowerCase() ?? null;
+  } catch {
+    urlMode = null;
+  }
+
+  if (pgssl === "disable" || urlMode === "disable") return undefined;
+
+  const wantsTls =
+    pgssl === "require" ||
+    pgssl === "verify-ca" ||
+    pgssl === "verify-full" ||
+    urlMode === "require" ||
+    urlMode === "verify-ca" ||
+    urlMode === "verify-full" ||
+    urlMode === "no-verify" ||
+    connectionString.includes("supabase") ||
+    Boolean(ca);
+
+  if (!wantsTls) return undefined;
+  return ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: true };
+}
+
 async function main() {
   const files = (await readdir(migrationsDir))
     .filter((file) => file.endsWith(".sql"))
@@ -16,10 +47,7 @@ async function main() {
         const pg = (await import("pg")).default;
         const client = new pg.Client({
           connectionString: databaseUrl,
-          ssl:
-            process.env.PGSSL === "require" || databaseUrl.includes("supabase")
-              ? { rejectUnauthorized: false }
-              : undefined,
+          ssl: postgresSsl(databaseUrl),
         });
         await client.connect();
         return client;

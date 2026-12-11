@@ -32,10 +32,15 @@ The runner applies `db/migrations` in order inside transactions and records each
 
 ### Supabase specifics
 
-1. Run the migration against the Supabase database.
-2. Create an application database role (non-owner) for the app so RLS applies, and expose
-   the authenticated profile to it as `app.current_profile_id` per transaction.
-3. Keep the service-role key out of the application unless an administrative job needs it.
+1. Run the migrations against the Supabase database. `0007_security_lockdown.sql`
+   revokes table and sequence access from the `anon` and `authenticated` roles.
+2. Connect the app as the database owner (or an equivalent role that owns the tables).
+   Authorization is enforced in `src/lib/services`; the app does not set
+   `app.current_profile_id`.
+3. Keep the Supabase service-role key and the `anon` key out of the application: it does
+   not need either. Client-role access to the tables is intentionally denied.
+4. TLS is verified by default. Set `PGSSL_CA` to the provider CA (PEM) when the server
+   certificate is not issued by a public CA.
 
 ## Build and run
 

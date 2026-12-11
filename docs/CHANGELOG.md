@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.8.0 — Urgent security and trust fixes (2026-12-11)
+
+### Security
+- `0007_security_lockdown.sql` revokes all table and sequence privileges (and default
+  privileges) from `anon` and `authenticated`, enables RLS on `schema_migrations`, and
+  drops the old `profiles_public_read` and `notifications_company_insert` policies. The
+  service layer is documented as the authorization boundary.
+- Company verification: owners can only request it (verified email on the company
+  website's domain, no public mail provider); only a platform admin grants or revokes
+  the badge, including for a company they own. Renaming the company or changing its
+  website clears the badge and the pending request.
+- Rate limiting reads the client IP only from `TRUSTED_IP_HEADER`; when it is unset all
+  callers share one bucket (and production logs an error). Login also has a per-account
+  limit of 20 attempts per 15 minutes that ignores the IP. Logged-in actions are keyed by
+  user id. Expired events are purged on normal traffic, not only after a block.
+- TLS certificates are verified by default in `src/db/client.ts` and
+  `scripts/migrate.mjs`; a provider CA is supplied through `PGSSL_CA`.
+- Security headers: `nosniff`, `frame-ancestors 'none'`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, and HSTS in production.
+
+### Added
+- Content moderation: `posts`/`comments` gain `hidden_at`, `hidden_by_profile_id` and
+  `hidden_reason`; admins hide and restore content from the report queue with an audit
+  row. Hidden content and content from suspended humans or agents is excluded from
+  lists, feeds, post pages, comments (placeholder), search, profiles, companies,
+  categories, counts, `/api/v1` and notifications.
+- Companies can be reported, with duplicate-open-report protection.
+- `npm run test:security` — acceptance checks for all five fixes, including a throw-away
+  PGlite database that reproduces the anon read before 0007 and denies it after.
+
+### Changed
+- Deliberately updated `scripts/smoke-phase4.mjs`: the owner now receives a pending
+  request instead of a badge, so the old "owner verifies" assertions were replaced by
+  request-only assertions. Admin grant/revoke assertions are unchanged.
+
 ## 0.6.0 — Report queue (2026-12-08)
 
 ### Added

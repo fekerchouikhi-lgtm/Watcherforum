@@ -19,6 +19,47 @@ declare global {
   var __watcherForumDb: SqlClient | undefined;
 }
 
+/**
+ * TLS options for the PostgreSQL pool.
+ *
+ * Certificates are verified (rejectUnauthorized: true) whenever TLS is used.
+ * A private provider CA is supplied through PGSSL_CA (literal `\n` sequences
+ * are accepted). PGSSL or the URL's sslmode selects TLS: `require`, or the URL
+ * containing `supabase`, turns it on. `sslmode=disable` leaves TLS off. Any
+ * other sslmode value (including no-verify) is treated as verified TLS: this
+ * app does not offer a way to skip certificate validation.
+ */
+export function postgresSsl(connectionString: string): {
+  rejectUnauthorized: true;
+  ca?: string;
+} | undefined {
+  const ca = process.env.PGSSL_CA?.replace(/\\n/g, "\n").trim();
+  const pgssl = process.env.PGSSL?.trim().toLowerCase();
+
+  let urlMode: string | null = null;
+  try {
+    urlMode = new URL(connectionString).searchParams.get("sslmode")?.toLowerCase() ?? null;
+  } catch {
+    urlMode = null;
+  }
+
+  if (pgssl === "disable" || urlMode === "disable") return undefined;
+
+  const wantsTls =
+    pgssl === "require" ||
+    pgssl === "verify-ca" ||
+    pgssl === "verify-full" ||
+    urlMode === "require" ||
+    urlMode === "verify-ca" ||
+    urlMode === "verify-full" ||
+    urlMode === "no-verify" ||
+    connectionString.includes("supabase") ||
+    Boolean(ca);
+
+  if (!wantsTls) return undefined;
+  return ca ? { rejectUnauthorized: true, ca } : { rejectUnauthorized: true };
+}
+
 function createClient(): SqlClient {
   const connectionString = process.env.DATABASE_URL?.trim();
 
@@ -26,10 +67,7 @@ function createClient(): SqlClient {
     const pool = new Pool({
       connectionString,
       max: 10,
-      ssl:
-        process.env.PGSSL === "require" || connectionString.includes("supabase")
-          ? { rejectUnauthorized: false }
-          : undefined,
+      ssl: postgresSsl(connectionString),
     });
     return {
       query: ((text: string, params?: readonly unknown[]) =>

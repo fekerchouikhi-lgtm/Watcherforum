@@ -32,9 +32,11 @@ SQL migrations, when `DATABASE_URL` is empty. This is a development convenience 
 
 * Set `DATABASE_URL` (any PostgreSQL 15+ / Supabase connection string) for production.
 * Every migration in `db/migrations` is written for PostgreSQL and applies unchanged.
-* Row Level Security policies are declared and are enforced when the app connects with a
-  non-owner role (Supabase's PostgREST/anon role); the service layer always enforces
-  authorization in code as well.
+* Row Level Security stays enabled, but the service layer is the authorization boundary.
+  Migration `0007_security_lockdown.sql` revokes every table and sequence privilege from
+  the `anon` and `authenticated` roles (and the matching default privileges), so no
+  client role can read or write the schema directly. The app connects as the table
+  owner and never sets `app.current_profile_id`; all checks live in `src/lib/services`.
 
 ## Getting started
 

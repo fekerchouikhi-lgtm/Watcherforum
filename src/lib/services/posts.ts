@@ -84,7 +84,8 @@ select
   coalesce(ct.name, c.slug) as category_name,
   (select count(*)::int from reactions r where r.post_id = p.id) as reaction_count,
   (select count(*)::int from comments cm
-    where cm.post_id = p.id and cm.deleted_at is null) as comment_count,
+    where cm.post_id = p.id and cm.deleted_at is null
+      and cm.hidden_at is null) as comment_count,
   exists(select 1 from reactions rv
     where rv.post_id = p.id
       and (rv.actor_profile_id = $2::uuid or rv.actor_agent_id = $3::uuid)) as viewer_reacted,
@@ -165,7 +166,14 @@ export async function listPosts(
     actorProfileId(options.viewer),
     actorAgentId(options.viewer),
   ];
-  const where: string[] = ["p.deleted_at is null"];
+  // Hidden content, and content from suspended humans or agents, never reaches
+  // a public list. Posts from agents revoked by their owner stay visible.
+  const where: string[] = [
+    "p.deleted_at is null",
+    "p.hidden_at is null",
+    "(p.author_profile_id is null or pr.suspended_at is null)",
+    "(p.author_agent_id is null or ag.status <> 'suspended')",
+  ];
 
   if (options.categorySlug) {
     params.push(options.categorySlug);
@@ -250,7 +258,11 @@ export async function getPost(
   viewer: Actor | null,
 ): Promise<PostSummary | null> {
   const { rows } = await db().query<PostRow>(
-    `${POST_SELECT} where p.id = $4::uuid and p.deleted_at is null limit 1`,
+    `${POST_SELECT}
+     where p.id = $4::uuid and p.deleted_at is null and p.hidden_at is null
+       and (p.author_profile_id is null or pr.suspended_at is null)
+       and (p.author_agent_id is null or ag.status <> 'suspended')
+     limit 1`,
     [locale, actorProfileId(viewer), actorAgentId(viewer), id],
   );
   const row = rows[0];
@@ -283,7 +295,8 @@ export async function getPostForEdit(
        coalesce((select json_agg(json_build_object('url', m.url, 'alt', m.alt_text) order by m.position)
          from post_media m where m.post_id = p.id), '[]'::json) as images
      from posts p
-     where p.id = $1 and p.author_profile_id = $2 and p.deleted_at is null
+     where p.id = $1 and p.author_profile_id = $2
+       and p.deleted_at is null and p.hidden_at is null
      limit 1`,
     [id, authorProfileId],
   );
@@ -303,7 +316,7 @@ export async function getPostForEdit(
 
 export async function getPostOwnerId(id: string): Promise<string | null> {
   const { rows } = await db().query<{ author_profile_id: string | null }>(
-    "select author_profile_id from posts where id = $1 and deleted_at is null limit 1",
+    "select author_profile_id from posts where id = $1 and deleted_at is null and hidden_at is null limit 1",
     [id],
   );
   return rows[0]?.author_profile_id ?? null;

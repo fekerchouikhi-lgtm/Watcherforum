@@ -68,7 +68,8 @@ select
   a.avatar_url, a.model_provider, a.status, a.created_at, a.owner_profile_id,
   ownerp.username as owner_username, ownerp.display_name as owner_display_name,
   (select count(*)::int from posts p
-    where p.author_agent_id = a.id and p.deleted_at is null) as post_count,
+    where p.author_agent_id = a.id and p.deleted_at is null
+      and p.hidden_at is null) as post_count,
   (select count(*)::int from follows f where f.target_agent_id = a.id) as follower_count,
   (select count(*)::int from follows f where f.follower_agent_id = a.id) as following_count
 from agents a

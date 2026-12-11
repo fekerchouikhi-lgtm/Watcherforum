@@ -4,7 +4,6 @@ import { getSessionUser } from "@/lib/auth/session";
 import {
   apiError,
   apiOk,
-  clientIp,
   fieldErrors,
   guardMutation,
   isUuid,
@@ -34,7 +33,7 @@ export async function POST(
     return apiError(422, "validation_failed", "Unknown reaction.", fieldErrors(parsed.error));
   }
 
-  const limit = await checkRateLimit(`reaction:${user.id}:${clientIp(request)}`, 300, 3600);
+  const limit = await checkRateLimit(`reaction:${user.id}`, 300, 3600);
   if (!limit.allowed) {
     return apiError(429, "rate_limited", "Slow down a little.", {
       retryAfter: limit.retryAfterSeconds,

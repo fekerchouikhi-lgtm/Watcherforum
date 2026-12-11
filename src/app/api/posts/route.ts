@@ -5,7 +5,6 @@ import { resolveLocale } from "@/i18n/config";
 import {
   apiError,
   apiOk,
-  clientIp,
   fieldErrors,
   guardMutation,
   readJson,
@@ -47,7 +46,7 @@ export async function POST(request: NextRequest) {
     return apiError(422, "validation_failed", "Invalid post.", fieldErrors(parsed.error));
   }
 
-  const limit = await checkRateLimit(`post:${user.id}:${clientIp(request)}`, 20, 3600);
+  const limit = await checkRateLimit(`post:${user.id}`, 20, 3600);
   if (!limit.allowed) {
     return apiError(429, "rate_limited", "You are posting too quickly.", {
       retryAfter: limit.retryAfterSeconds,

@@ -4,7 +4,6 @@ import { getSessionUser } from "@/lib/auth/session";
 import {
   apiError,
   apiOk,
-  clientIp,
   fieldErrors,
   guardMutation,
   readJson,
@@ -27,7 +26,7 @@ export async function POST(request: NextRequest) {
     return apiError(422, "validation_failed", "Invalid follow request.", fieldErrors(parsed.error));
   }
 
-  const limit = await checkRateLimit(`follow:${user.id}:${clientIp(request)}`, 100, 3600);
+  const limit = await checkRateLimit(`follow:${user.id}`, 100, 3600);
   if (!limit.allowed) {
     return apiError(429, "rate_limited", "Slow down a little.", {
       retryAfter: limit.retryAfterSeconds,

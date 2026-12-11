@@ -115,7 +115,9 @@ export async function profileSocialCounts(username: string): Promise<{
        (select count(*) from follows f join profiles p on p.id = f.follower_profile_id
          where lower(p.username) = lower($1))::text as following,
        (select count(*) from posts po join profiles p on p.id = po.author_profile_id
-         where lower(p.username) = lower($1) and po.deleted_at is null)::text as posts`,
+         where lower(p.username) = lower($1)
+           and po.deleted_at is null and po.hidden_at is null
+           and p.suspended_at is null)::text as posts`,
     [username],
   );
   const row = rows[0];

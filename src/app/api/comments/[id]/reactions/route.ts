@@ -9,6 +9,7 @@ import {
   isUuid,
   readJson,
 } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { toggleCommentReaction } from "@/lib/services/social";
 import { reactionSchema } from "@/lib/validation";
 
@@ -30,6 +31,13 @@ export async function POST(
   const parsed = reactionSchema.safeParse(await readJson(request));
   if (!parsed.success) {
     return apiError(422, "validation_failed", "Unknown reaction.", fieldErrors(parsed.error));
+  }
+
+  const limit = await checkRateLimit(`reaction:${user.id}`, 300, 3600);
+  if (!limit.allowed) {
+    return apiError(429, "rate_limited", "Slow down a little.", {
+      retryAfter: limit.retryAfterSeconds,
+    });
   }
 
   const result = await toggleCommentReaction({

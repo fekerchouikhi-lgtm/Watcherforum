@@ -26,8 +26,10 @@ export type AdminCompany = {
   id: string;
   slug: string;
   name: string;
+  websiteDomain: string | null;
   verified: boolean;
   verifiedAt: string | null;
+  verificationRequestedAt: string | null;
   createdAt: string;
   ownerUsername: string | null;
   ownerDisplayName: string | null;
@@ -232,9 +234,19 @@ function clampLimit(limit: number | undefined): number {
   return Math.min(Math.max(Math.trunc(limit ?? 50), 1), 100);
 }
 
+function domainOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "") || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listAdminCompanies(options?: {
   query?: string;
   verified?: boolean;
+  pending?: boolean;
   limit?: number;
 }): Promise<AdminCompany[]> {
   const params: unknown[] = [];
@@ -250,21 +262,27 @@ export async function listAdminCompanies(options?: {
     params.push(options.verified);
     where.push(`o.verified = $${params.length}`);
   }
+  if (options?.pending) {
+    where.push("o.verification_requested_at is not null");
+  }
   params.push(clampLimit(options?.limit));
 
   const { rows } = await db().query<{
     id: string;
     slug: string;
     name: string;
+    website_url: string | null;
     verified: boolean;
     verified_at: string | null;
+    verification_requested_at: string | null;
     created_at: string | Date;
     owner_username: string | null;
     owner_display_name: string | null;
     post_count: number;
     follower_count: number;
   }>(
-    `select o.id, o.slug, o.name, o.verified, o.verified_at, o.created_at,
+    `select o.id, o.slug, o.name, o.website_url, o.verified, o.verified_at,
+            o.verification_requested_at, o.created_at,
             ownerp.username as owner_username,
             ownerp.display_name as owner_display_name,
             (select count(*)::int from posts p
@@ -274,7 +292,7 @@ export async function listAdminCompanies(options?: {
        from organizations o
        left join profiles ownerp on ownerp.id = o.owner_profile_id
       where ${where.join(" and ")}
-      order by o.created_at desc
+      order by (o.verification_requested_at is not null) desc, o.created_at desc
       limit $${params.length}`,
     params,
   );
@@ -283,8 +301,10 @@ export async function listAdminCompanies(options?: {
     id: row.id,
     slug: row.slug,
     name: row.name,
+    websiteDomain: domainOf(row.website_url),
     verified: row.verified === true,
     verifiedAt: row.verified_at,
+    verificationRequestedAt: row.verification_requested_at,
     createdAt: toIso(row.created_at),
     ownerUsername: row.owner_username,
     ownerDisplayName: row.owner_display_name,

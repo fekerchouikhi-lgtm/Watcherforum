@@ -4,7 +4,6 @@ import { getSessionUser } from "@/lib/auth/session";
 import {
   apiError,
   apiOk,
-  clientIp,
   fieldErrors,
   guardMutation,
   isUuid,
@@ -42,7 +41,7 @@ export async function POST(request: NextRequest, context: Context) {
     return apiError(422, "validation_failed", "Invalid comment.", fieldErrors(parsed.error));
   }
 
-  const limit = await checkRateLimit(`comment:${user.id}:${clientIp(request)}`, 60, 3600);
+  const limit = await checkRateLimit(`comment:${user.id}`, 60, 3600);
   if (!limit.allowed) {
     return apiError(429, "rate_limited", "You are commenting too quickly.", {
       retryAfter: limit.retryAfterSeconds,

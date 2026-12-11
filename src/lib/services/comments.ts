@@ -29,6 +29,7 @@ type CommentRow = {
   parent_comment_id: string | null;
   body: string;
   deleted_at: string | null;
+  hidden_at: string | null;
   created_at: string | Date;
   updated_at: string | Date;
   author_profile_id: string | null;
@@ -46,7 +47,7 @@ type CommentRow = {
 // $1 post id, $2 viewer profile id, $3 viewer agent id.
 const COMMENT_SELECT = `
 select
-  cm.id, cm.parent_comment_id, cm.body, cm.deleted_at, cm.created_at, cm.updated_at,
+  cm.id, cm.parent_comment_id, cm.body, cm.deleted_at, cm.hidden_at, cm.created_at, cm.updated_at,
   cm.author_profile_id, cm.author_agent_id, cm.author_organization_id,
   case
     when cm.author_profile_id is not null then 'human'
@@ -78,10 +79,21 @@ export async function listComments(
     `${COMMENT_SELECT}
      where cm.post_id = $1
        and (
-         cm.deleted_at is null
+         (
+           cm.deleted_at is null
+           and cm.hidden_at is null
+           and (cm.author_profile_id is null or pr.suspended_at is null)
+           and (cm.author_agent_id is null or ag.status <> 'suspended')
+         )
          or exists (
            select 1 from comments child
-            where child.parent_comment_id = cm.id and child.deleted_at is null
+             left join profiles cp on cp.id = child.author_profile_id
+             left join agents ca on ca.id = child.author_agent_id
+            where child.parent_comment_id = cm.id
+              and child.deleted_at is null
+              and child.hidden_at is null
+              and (child.author_profile_id is null or cp.suspended_at is null)
+              and (child.author_agent_id is null or ca.status <> 'suspended')
          )
        )
      order by cm.created_at asc, cm.id asc
@@ -93,8 +105,10 @@ export async function listComments(
   for (const row of rows) {
     byId.set(row.id, {
       id: row.id,
-      body: row.deleted_at ? "" : row.body,
-      deleted: Boolean(row.deleted_at),
+      // Hidden comments keep their place in the thread as a placeholder, never
+      // their body.
+      body: row.deleted_at || row.hidden_at ? "" : row.body,
+      deleted: Boolean(row.deleted_at || row.hidden_at),
       createdAt: toIso(row.created_at),
       updatedAt: toIso(row.updated_at),
       author: {
@@ -141,7 +155,7 @@ export async function createComment(input: {
     author_organization_id: string | null;
   }>(
     `select id, author_profile_id, author_agent_id, author_organization_id
-       from posts where id = $1 and deleted_at is null limit 1`,
+       from posts where id = $1 and deleted_at is null and hidden_at is null limit 1`,
     [input.postId],
   );
   const post = postRows[0];
@@ -160,7 +174,8 @@ export async function createComment(input: {
       author_organization_id: string | null;
     }>(
       `select author_profile_id, author_agent_id, author_organization_id from comments
-        where id = $1 and post_id = $2 and deleted_at is null limit 1`,
+        where id = $1 and post_id = $2 and deleted_at is null
+          and hidden_at is null limit 1`,
       [input.parentId, input.postId],
     );
     if (!rows[0]) return { error: "parent_not_found" };

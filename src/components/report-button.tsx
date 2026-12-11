@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import type { Dictionary } from "@/i18n";
 
-type ReportTarget = "post" | "comment" | "profile" | "agent";
+type ReportTarget = "post" | "comment" | "profile" | "agent" | "company";
 
 const REASONS = [
   "spam",

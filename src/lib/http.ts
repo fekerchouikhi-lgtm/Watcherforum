@@ -57,10 +57,30 @@ export function isUuid(value: string | null | undefined): value is string {
   return typeof value === "string" && UUID_RE.test(value);
 }
 
+/** One process-wide warning; the shared bucket itself is the safe fallback. */
+let warnedMissingTrustedHeader = false;
+
+/**
+ * The only IP source is the header named by TRUSTED_IP_HEADER. That header
+ * must be written by our own proxy (for example Cloudflare's
+ * `cf-connecting-ip`, which the client cannot set). When the variable is
+ * unset every caller shares one bucket, so a spoofed header buys nothing.
+ */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("cf-connecting-ip") ?? "127.0.0.1";
+  const header = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
+  if (!header) {
+    if (process.env.NODE_ENV === "production" && !warnedMissingTrustedHeader) {
+      warnedMissingTrustedHeader = true;
+      console.error(
+        "[http] TRUSTED_IP_HEADER is not set: IP rate limits use one shared bucket. " +
+          "Set it to a header your proxy overwrites (for example cf-connecting-ip).",
+      );
+    }
+    return "shared";
+  }
+
+  const value = request.headers.get(header);
+  return value?.split(",")[0]?.trim() || "unknown";
 }
 
 export async function readJson(request: Request): Promise<unknown> {
