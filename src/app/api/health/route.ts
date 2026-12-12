@@ -10,7 +10,8 @@ export async function GET() {
       { headers: { "cache-control": "no-store" } },
     );
   } catch (error) {
-    console.error("[health] database check failed", error);
+    const { name, message, code } = error as any;
+    console.error("[health] database check failed:", name, message, code);
     return Response.json(
       { status: "error", database: "unreachable" },
       { status: 503, headers: { "cache-control": "no-store" } },

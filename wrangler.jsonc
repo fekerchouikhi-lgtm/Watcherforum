@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "watcher-forum",
+  "name": "watchersocial",
   "compatibility_date": "2026-12-08",
   "compatibility_flags": [
     "global_fetch_strictly_public"
@@ -13,7 +13,13 @@
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "watcher-forum"
+      "service": "watchersocial"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "ae26f3de2f6d4f0ba6ce914e4ca31743"
     }
   ],
   "images": {

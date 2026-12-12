@@ -6,7 +6,7 @@ export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9][a-z0-9_-]{2,29}$/, "invalid_username");
+  .regex(/^[a-z0-9][a-z0-9_\-]{2,29}$/, "invalid_username");
 
 export const passwordSchema = z.string().min(10).max(200);
 
