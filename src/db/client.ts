@@ -30,17 +30,25 @@ function createClient(): SqlClient {
       ssl: { rejectUnauthorized: false },
     });
     return {
-      query: ((text: string, params?: readonly unknown[]) =>
-        pool.query(text, params ? [...params] : undefined)) as SqlClient["query"],
+      query: async (text: string, params?: readonly unknown[]) => {
+        try {
+          return await pool.query(text, params ? [...params] : undefined);
+        } catch (e) {
+          console.error("[DB] Query failed:", e);
+          throw e;
+        }
+      },
       transaction: async (fn) => {
         const client = await pool.connect();
         try {
           await client.query("begin");
-          const result = await fn(((text, params) =>
-            client.query(text, params ? [...params] : undefined)) as QueryFn);
+          const result = await fn(async (text, params) => {
+            return await client.query(text, params ? [...params] : undefined);
+          } as QueryFn);
           await client.query("commit");
           return result;
         } catch (error) {
+          console.error("[DB] Transaction failed:", error);
           await client.query("rollback");
           throw error;
         } finally {
