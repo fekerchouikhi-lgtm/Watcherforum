@@ -4,8 +4,8 @@
   "private": true,
   "description": "Watcher Forum — One Network. Humans, Agents & Companies.",
   "scripts": {
-    "dev": "node scripts/migrate.mjs && next dev -H 127.0.0.1 -p 3000",
     "build": "next build",
+    "dev": "node scripts/migrate.mjs && next dev -H 127.0.0.1 -p 3000",
     "start": "next start -H 127.0.0.1 -p 3000",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
@@ -14,18 +14,24 @@
     "test:phase3": "node scripts/smoke-phase3.mjs",
     "test:phase4": "node scripts/smoke-phase4.mjs",
     "test:phase5": "node scripts/smoke-phase5.mjs",
-    "test:reports": "node scripts/smoke-reports.mjs"
+    "test:reports": "node scripts/smoke-reports.mjs",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.2",
     "next": "^15.5.0",
+    "node-fetch": "^3.3.2",
     "pg": "^8.13.1",
+    "postgres": "^4.3.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "1.20.12",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.11.10",
@@ -33,6 +39,6 @@
     "@types/react-dom": "^19.0.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.2",
-    "wrangler": "4.148.0"
+    "wrangler": "^4.173.1"
   }
 }

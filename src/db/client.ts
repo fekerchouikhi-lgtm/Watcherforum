@@ -23,13 +23,11 @@ function createClient(): SqlClient {
   const connectionString = process.env.DATABASE_URL?.trim();
 
   if (connectionString) {
+    console.log("Using Postgres via connectionString");
     const pool = new Pool({
       connectionString,
       max: 10,
-      ssl:
-        process.env.PGSSL === "require" || connectionString.includes("supabase")
-          ? { rejectUnauthorized: false }
-          : undefined,
+      ssl: { rejectUnauthorized: false },
     });
     return {
       query: ((text: string, params?: readonly unknown[]) =>

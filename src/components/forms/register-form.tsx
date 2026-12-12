@@ -98,14 +98,14 @@ export function RegisterForm({ locale, dict }: { locale: Locale; dict: Dictionar
         <label className="wf-label" htmlFor="displayName">
           {dict.auth.displayName}
         </label>
-        <input
-          id="displayName"
-          name="displayName"
-          required
-          autoComplete="name"
-          maxLength={60}
-          className="wf-input"
-        />
+          <input
+            id="displayName"
+            name="displayName"
+            required
+            autoComplete="name"
+            maxLength={60}
+            className="wf-input"
+          />
         {fieldMessage(dict, failure, "displayName") ? (
           <p className="mt-1 text-xs text-rose-500">{fieldMessage(dict, failure, "displayName")}</p>
         ) : null}
@@ -120,7 +120,6 @@ export function RegisterForm({ locale, dict }: { locale: Locale; dict: Dictionar
           name="username"
           required
           autoComplete="username"
-          pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,29}"
           maxLength={30}
           className="wf-input"
           aria-describedby="username-hint"
